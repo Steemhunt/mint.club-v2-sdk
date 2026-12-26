@@ -6,6 +6,7 @@ import { Client } from '../src/helpers/ClientHelper';
 import { airdropContract } from '../src/contracts';
 import { api, baseFetcher } from '../src/utils/api';
 
+const CID = 'bafybeie6bnl6ofbjpfclbwkv7bkey4ugloc4c6dt7j72rz3wxpgjpyrwiq';
 const WALLETS = [
   '0x1111111111111111111111111111111111111111',
   '0x2222222222222222222222222222222222222222',
@@ -18,9 +19,9 @@ const tree = new MerkleTree(
 );
 afterEach(() => mock.restore());
 
-function airdrop() {
+function airdrop(ipfsCID = CID) {
   const helper = new Airdrop(8453);
-  spyOn(helper, 'getAirdropById').mockResolvedValue({ ipfsCID: 'test-cid', merkleRoot: tree.getHexRoot() } as any);
+  spyOn(helper, 'getAirdropById').mockResolvedValue({ ipfsCID, merkleRoot: tree.getHexRoot() } as any);
   return helper;
 }
 
@@ -57,4 +58,34 @@ test('public airdrops use an empty proof without fetching an empty CID or connec
   expect(write.mock.calls[0][0].args).toEqual([1n, []]);
   expect(fetch).not.toHaveBeenCalled();
   expect(account).not.toHaveBeenCalled();
+});
+
+test('whitelist checks the primary API and each gateway against the on-chain root', async () => {
+  const primary = spyOn(api, 'get').mockResolvedValue([WALLETS[0]]);
+  const gateways = spyOn(baseFetcher, 'get')
+    .mockResolvedValueOnce(['invalid address'])
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockResolvedValueOnce([...WALLETS]);
+
+  expect(await airdrop(`${CID}?private=1#fragment`).getMerkleProof(1, WALLETS[0])).toEqual(
+    tree.getHexProof(keccak256(WALLETS[0])),
+  );
+  expect(primary).toHaveBeenCalledWith(`ipfs/whitelist?cid=${CID}`, { timeout: 5000 });
+  expect(gateways.mock.calls.map(([url]) => url)).toEqual([
+    `https://ipfs.filebase.io/ipfs/${CID}`,
+    `https://gateway.pinata.cloud/ipfs/${CID}`,
+    `https://ipfs.io/ipfs/${CID}`,
+  ]);
+});
+
+test('whitelist rejects mismatched roots and refuses to fetch non-CID locations', async () => {
+  const primary = spyOn(api, 'get').mockRejectedValue(new Error('API unavailable'));
+  const gateways = spyOn(baseFetcher, 'get').mockResolvedValue([WALLETS[0]]);
+  for (const uri of ['https://example.com/private', `${CID}/list.json`]) {
+    await expect(airdrop(uri).getMerkleProof(1, WALLETS[0])).rejects.toThrow();
+  }
+  expect(primary).not.toHaveBeenCalled();
+  expect(gateways).not.toHaveBeenCalled();
+  await expect(airdrop().getMerkleProof(1, WALLETS[0])).rejects.toThrow('No IPFS gateway');
+  expect(gateways).toHaveBeenCalledTimes(3);
 });

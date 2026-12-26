@@ -1,12 +1,13 @@
 import { MerkleTree } from 'merkletreejs';
-import { keccak256 } from 'viem';
+import { isAddress, keccak256 } from 'viem';
 import { WalletNotConnectedError } from '../errors/sdk.errors';
 import { Client, defaultClient } from './ClientHelper';
 import { airdropContract } from '../contracts';
 import { SdkSupportedChainIds } from '../exports';
 import { CreateAirdropParams } from '../types/airdrop.types';
 import { WriteTransactionCallbacks } from '../types/transactions.types';
-import { api, baseFetcher } from '../utils/api';
+import { api } from '../utils/api';
+import { getIpfsJson, ipfsPath } from '../utils/ipfs';
 
 export const EMPTY_ROOT = '0x0000000000000000000000000000000000000000000000000000000000000000';
 
@@ -111,18 +112,31 @@ export class Airdrop {
     const walletAddress = account ?? (await this.clientHelper.account());
     if (!walletAddress) throw new WalletNotConnectedError();
 
-    let wallets: `0x${string}`[];
+    const cid = ipfsPath(ipfsCID);
+    if (cid.includes('/')) throw new Error('Invalid whitelist CID');
+
+    const proof = (wallets: unknown) => {
+      if (
+        !Array.isArray(wallets) ||
+        !wallets.length ||
+        !wallets.every((address) => typeof address === 'string' && isAddress(address, { strict: false }))
+      ) {
+        throw new Error('Invalid whitelist addresses');
+      }
+      const tree = new MerkleTree(
+        wallets.map((address) => keccak256(address)),
+        keccak256,
+        { sortPairs: true },
+      );
+      if (tree.getHexRoot().toLowerCase() !== merkleRoot.toLowerCase()) throw new Error('Whitelist root mismatch');
+      return tree.getHexProof(keccak256(walletAddress)) as `0x${string}`[];
+    };
+
     try {
-      wallets = await api.get(`ipfs/whitelist?cid=${ipfsCID}`);
+      return proof(await api.get(`ipfs/whitelist?cid=${cid}`, { timeout: 5000 }));
     } catch {
-      wallets = await baseFetcher.get(`https://ipfs.io/ipfs/${ipfsCID}`);
+      return getIpfsJson(cid, proof);
     }
-    const tree = new MerkleTree(
-      wallets.map((address) => keccak256(address)),
-      keccak256,
-      { sortPairs: true },
-    );
-    return tree.getHexProof(keccak256(walletAddress)) as `0x${string}`[];
   }
 
   public async getIsWhitelisted(airdropId: number, account: `0x${string}`) {

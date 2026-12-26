@@ -4,6 +4,7 @@ import { CreateERC1155TokenParams } from '../types/bond.types';
 import { TokenHelperConstructorParams } from '../types/token.types';
 import { CommonWriteParams } from '../types/transactions.types';
 import { Token } from './TokenHelper';
+import { getIpfsJson, ipfsPath } from '../utils/ipfs';
 
 export class ERC1155 extends Token<'ERC1155'> {
   constructor(params: Omit<TokenHelperConstructorParams, 'tokenType'>, client: Client = defaultClient) {
@@ -101,10 +102,17 @@ export class ERC1155 extends Token<'ERC1155'> {
   }
 
   public async getImageUri() {
-    const jsonHash = await this.getMetadataUri();
-    const metadataIpfsUrl = this.ipfsHelper.hashToGatewayUrl(jsonHash);
-    const { image } = await fetch(metadataIpfsUrl).then((res) => res.json());
-    return image;
+    return getIpfsJson(await this.getMetadataUri(), (data) => {
+      if (!data || typeof data !== 'object' || !('image' in data) || typeof data.image !== 'string') {
+        throw new Error('Invalid NFT metadata');
+      }
+      const image = new URL(data.image);
+      if (!['ipfs:', 'http:', 'https:'].includes(image.protocol) || !image.host || image.username || image.password) {
+        throw new Error('Invalid NFT image URI');
+      }
+      if (image.protocol === 'ipfs:') ipfsPath(data.image);
+      return data.image;
+    });
   }
 
   public async create(params: CreateERC1155TokenParams & Omit<CommonWriteParams, 'value'>) {
