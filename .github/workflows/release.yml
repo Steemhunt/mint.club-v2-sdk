@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -34,7 +36,19 @@ jobs:
             VERSION="${GITHUB_REF_NAME#v}"
             # GitHub's generated notes credit authors (per change and under New Contributors); keep only the changes.
             GENERATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body)"
-            CHANGES="$(sed -E -e '/^## New Contributors$/,/^$/d' -e 's# by @[^ ]+ in (https://github\.com/[^ ]+/pull/[0-9]+)$# in \1#' <<<"$GENERATED")"
+            CHANGES="$(tr -d '\r' <<<"$GENERATED" | sed -E -e '/^## New Contributors$/,/^$/d' -e 's# by @[^ ]+ in (https://github\.com/[^ ]+/pull/[0-9]+)$# in \1#')"
+            # Direct pushes produce a changelog link without any pull request bullets.
+            if ! grep -Eq '^[*-] ' <<<"$CHANGES"; then
+              NOTES=".github/releases/$GITHUB_REF_NAME.md"
+              if [[ -s "$NOTES" ]]; then
+                UPDATES="$(cat "$NOTES")"
+              elif PREVIOUS="$(git describe --tags --abbrev=0 --first-parent --match 'v[0-9]*' HEAD^ 2>/dev/null)"; then
+                UPDATES="$(git log --first-parent --format='- %s' "$PREVIOUS..HEAD")"
+              else
+                UPDATES="$(git log -1 --format='- %s')"
+              fi
+              CHANGES="$(printf "## What's Changed\n\n%s\n\n%s" "$UPDATES" "$CHANGES")"
+            fi
             gh release create "$GITHUB_REF_NAME" \
               --verify-tag \
               --title "Mint Club V2 SDK $GITHUB_REF_NAME" \
