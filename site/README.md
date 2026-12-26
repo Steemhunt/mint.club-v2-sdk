@@ -4,7 +4,7 @@ The documentation site for [`@mint.club/v2-sdk`](https://www.npmjs.com/package/@
 
 ## Local development
 
-Use Node.js 22.12 or later for the documentation toolchain. From this directory:
+Run `nvm use` at the repository root to select the supported Node.js version. From this directory:
 
 ```bash
 npm ci
@@ -21,3 +21,7 @@ npm run preview
 ```
 
 The `prebuild` script installs and builds the parent SDK before Vocs validates the documentation examples.
+
+## Deployment
+
+The [HUNT docs repository](https://github.com/Steemhunt/docs) serves `sdk.mint.club` on newtown. Keep the source here and refresh the static snapshot in that repository after documentation changes. Follow the [SDK snapshot instructions](https://github.com/Steemhunt/docs#refresh-the-sdk-snapshot). The snapshot includes hidden Vocs search files. Publishing the npm package does not update the website.

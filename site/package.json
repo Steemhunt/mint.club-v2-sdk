@@ -7,8 +7,7 @@
     "dev": "vocs dev",
     "prebuild": "npm --prefix .. ci --ignore-scripts --no-audit --no-fund && npm --prefix .. run build",
     "build": "vocs build",
-    "preview": "vocs preview",
-    "deploy": "vercel build --prod && vercel deploy --prebuilt --prod"
+    "preview": "vocs preview"
   },
   "dependencies": {
     "@mint.club/v2-sdk": "file:..",
@@ -19,8 +18,5 @@
     "typescript": "^6.0.3",
     "vocs": "^1.4.1",
     "wagmi": "^3.7.7"
-  },
-  "devDependencies": {
-    "vercel": "^62.2.0"
   }
 }
