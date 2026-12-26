@@ -1,7 +1,20 @@
+import { resolve } from 'node:path'
 import { defineConfig } from 'vocs'
 import { sidebar } from './docs/sidebar'
 
 export default defineConfig({
+  // Vocs 1.4 syncs search input and query state in both directions.
+  // Seed from the URL once so stale writes cannot overwrite new keystrokes.
+  vite: {
+    resolve: {
+      alias: [{
+        find: /^nuqs$/,
+        replacement: './docs/searchQuery.ts',
+        // Vocs serializes the replacement into the browser bundle. Resolve local paths only at build time.
+        customResolver: (id) => resolve(id),
+      }],
+    },
+  },
   head: (
     <>
       <link rel="icon" href="https://mint.club/favicon.ico" type="image/x-icon" sizes="16x16" />
