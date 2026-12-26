@@ -40,6 +40,8 @@ yarn add @mint.club/v2-sdk
 bun add @mint.club/v2-sdk
 ```
 
+The optional `@mint.club/v2-sdk/node` entry point initializes a DOM with jsdom. Use Node.js 20.19+ on the 20.x line, 22.12+ on the 22.x line, or 24+. For development, run `nvm use` in the repository root.
+
 ## Quick Start
 
 ```ts

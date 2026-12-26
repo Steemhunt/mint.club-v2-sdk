@@ -1,4 +1,4 @@
-import { defineChain } from 'viem';
+import { type Chain, defineChain } from 'viem';
 import {
   apeChain,
   arbitrum,
@@ -21,7 +21,7 @@ import {
   zora,
 } from 'viem/chains';
 
-export const robinhood = defineChain({
+const robinhoodConfig = {
   id: 4663,
   name: 'Robinhood Chain',
   network: 'robinhood',
@@ -49,10 +49,12 @@ export const robinhood = defineChain({
       address: '0xcA11bde05977b3631167028862bE2a173976CA11',
     },
   },
-});
+} as const;
+
+export const robinhood: Chain<undefined> & typeof robinhoodConfig = defineChain(robinhoodConfig);
 
 // Kinetiq's Arbitrum Orbit L2 settling to HyperEVM (~10 blocks per second).
-export const elysium = defineChain({
+const elysiumConfig = {
   id: 99901,
   name: 'Elysium',
   network: 'elysium',
@@ -80,7 +82,9 @@ export const elysium = defineChain({
       address: '0xcA11bde05977b3631167028862bE2a173976CA11',
     },
   },
-});
+} as const;
+
+export const elysium: Chain<undefined> & typeof elysiumConfig = defineChain(elysiumConfig);
 
 const SDK_CONTRACT_ADDRESSES = {
   ERC20: {
